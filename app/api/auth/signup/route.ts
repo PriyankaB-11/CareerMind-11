@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { hash } from "bcryptjs";
 import { z } from "zod";
+import { errorResponse, getErrorMessage, isMalformedJsonError } from "@/lib/api-error";
 import { prisma } from "@/lib/prisma";
 
 const signupSchema = z.object({
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
     const existing = await prisma.user.findUnique({ where: { email } });
 
     if (existing) {
-      return NextResponse.json({ success: false, error: "Email already in use" });
+      return NextResponse.json({ success: false, error: "Email already in use" }, { status: 409 });
     }
 
     const passwordHash = await hash(parsed.data.password, 10);
@@ -39,7 +40,11 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("signup failed", error);
 
-    const message = error instanceof Error ? error.message : "";
+    if (isMalformedJsonError(error)) {
+      return errorResponse("Malformed JSON body", 400);
+    }
+
+    const message = getErrorMessage(error);
 
     if (message.includes("P1001") || message.includes("Can't reach database server")) {
       return NextResponse.json(
@@ -61,6 +66,6 @@ export async function POST(request: Request) {
       );
     }
 
-    return NextResponse.json({ error: "Failed to create account" }, { status: 500 });
+    return errorResponse("Failed to create account", 500);
   }
 }

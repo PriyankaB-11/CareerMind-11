@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { errorResponse, internalApiError, isMalformedJsonError } from "@/lib/api-error";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
@@ -33,8 +34,11 @@ export async function POST(request: Request) {
 
     return NextResponse.json(company);
   } catch (error) {
-    console.error("target company create failed", error);
-    return NextResponse.json({ error: "Failed to add target company" }, { status: 500 });
+    if (isMalformedJsonError(error)) {
+      return errorResponse("Malformed JSON body", 400);
+    }
+
+    return internalApiError("target company create failed", error, "Failed to add target company");
   }
 }
 
@@ -52,7 +56,6 @@ export async function GET() {
 
     return NextResponse.json(companies);
   } catch (error) {
-    console.error("target company fetch failed", error);
-    return NextResponse.json({ error: "Failed to load target companies" }, { status: 500 });
+    return internalApiError("target company fetch failed", error, "Failed to load target companies");
   }
 }

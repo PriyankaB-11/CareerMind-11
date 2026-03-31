@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { errorResponse, internalApiError, isMalformedJsonError } from "@/lib/api-error";
 import { authOptions } from "@/lib/auth";
 import { generateInterviewQuestions } from "@/lib/interview";
 import { prisma } from "@/lib/prisma";
@@ -35,9 +36,7 @@ export async function POST(request: Request) {
     try {
       questions = await generateInterviewQuestions(payload);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Unknown interview generation error";
-      const status = message.toLowerCase().includes("json") ? 502 : 500;
-      return NextResponse.json({ error: message }, { status });
+      return errorResponse("Interview generation failed. Please try again.", 502);
     }
 
     const targetCompany = await prisma.targetCompany.findFirst({
@@ -68,7 +67,10 @@ export async function POST(request: Request) {
       createdAt: saved.createdAt,
     });
   } catch (error) {
-    console.error("interview generation failed", error);
-    return NextResponse.json({ error: "Failed to generate interview prep" }, { status: 500 });
+    if (isMalformedJsonError(error)) {
+      return errorResponse("Malformed JSON body", 400);
+    }
+
+    return internalApiError("interview generation failed", error, "Failed to generate interview prep");
   }
 }
