@@ -51,10 +51,35 @@ enum EventType {
   ADVICE_OUTCOME
 }
 
+enum ProficiencyLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum InternshipStatus {
+  APPLIED
+  INTERVIEW
+  REJECTED
+  SELECTED
+}
+
+enum RecommendationType {
+  SKILL_TO_LEARN
+  JOB_TO_APPLY
+  PROJECT_TO_BUILD
+  RESUME_IMPROVEMENT
+  INTERVIEW_PREP
+}
+
 model User {
   id            String    @id @default(cuid())
   name          String?
+  username      String?   @unique
   email         String    @unique
+  phoneNumber   String?   @map("phone_number")
+  collegeName   String?   @map("college_name")
+  graduationYear Int?     @map("graduation_year")
   emailVerified DateTime?
   image         String?
   passwordHash  String?
@@ -74,6 +99,12 @@ model User {
   events        CareerEvent[]
   targetCompanies TargetCompany[]
   interviewPreps InterviewPrep[]
+
+  userSkills      UserSkill[]
+  internships     Internship[]
+  recommendations Recommendation[]
+  resumeFeedbacks ResumeFeedback[]
+  activityLogs    ActivityLog[]
 }
 
 model TargetCompany {
@@ -143,6 +174,8 @@ model Project {
   userId      String
   title       String
   description String?
+  techStack   String[] @default([]) @map("tech_stack")
+  githubLink  String?  @map("github_link")
   source      String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -150,6 +183,113 @@ model Project {
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+}
+
+model SkillDefinition {
+  id         String   @id @default(cuid())
+  name       String
+  category   String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  userSkills UserSkill[]
+
+  @@unique([name])
+  @@map("Skills")
+}
+
+model UserSkill {
+  id                String           @id @default(cuid())
+  userId            String
+  skillDefinitionId String
+  proficiency       ProficiencyLevel
+  yearsExperience   Int?             @map("years_experience")
+  lastUsedAt        DateTime?        @map("last_used_at")
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skillDefinition  SkillDefinition @relation(fields: [skillDefinitionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, skillDefinitionId])
+  @@index([skillDefinitionId])
+  @@index([userId, proficiency])
+  @@map("UserSkills")
+}
+
+model Internship {
+  id          String           @id @default(cuid())
+  userId      String
+  companyName String           @map("company_name")
+  role        String
+  status      InternshipStatus @default(APPLIED)
+  appliedDate DateTime         @default(now()) @map("applied_date")
+  location    String?
+  jobUrl      String?          @map("job_url")
+  notes       String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([userId, appliedDate])
+  @@map("Internships")
+}
+
+model Recommendation {
+  id            String             @id @default(cuid())
+  userId        String
+  type          RecommendationType
+  title         String
+  description   String
+  skillsToLearn String[]           @default([]) @map("skills_to_learn")
+  jobsToApply   String[]           @default([]) @map("jobs_to_apply")
+  score         Float?
+  metadata      Json?
+  isActioned    Boolean            @default(false) @map("is_actioned")
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type, createdAt])
+  @@index([userId, isActioned])
+  @@map("Recommendations")
+}
+
+model ResumeFeedback {
+  id           String   @id @default(cuid())
+  userId       String
+  resumeId     String?  @map("resume_id")
+  score        Int
+  summary      String?
+  suggestions  String[] @default([])
+  improvements String[] @default([])
+  createdAt    DateTime @default(now())
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resume Resume? @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([resumeId])
+  @@map("ResumeFeedback")
+}
+
+model ActivityLog {
+  id           String   @id @default(cuid())
+  userId       String
+  activityType String   @map("activity_type")
+  entityType   String?  @map("entity_type")
+  entityId     String?  @map("entity_id")
+  metadata     Json?
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([activityType, createdAt])
+  @@map("ActivityLog")
 }
 
 model Application {
