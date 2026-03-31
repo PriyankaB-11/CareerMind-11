@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { analyzeRejectionAutopsy, recordAdviceOutcome } from "@/lib/ai";
+import { errorResponse, internalApiError, isMalformedJsonError } from "@/lib/api-error";
 import { authOptions } from "@/lib/auth";
 import { logEvent, storeInsight } from "@/lib/hindsight";
 import { prisma } from "@/lib/prisma";
@@ -167,7 +168,10 @@ export async function POST(request: Request) {
 
     return NextResponse.json(autopsy);
   } catch (error) {
-    console.error("rejection log failed", error);
-    return NextResponse.json({ error: "Failed to log rejection" }, { status: 500 });
+    if (isMalformedJsonError(error)) {
+      return errorResponse("Malformed JSON body", 400);
+    }
+
+    return internalApiError("rejection log failed", error, "Failed to log rejection");
   }
 }

@@ -1,5 +1,6 @@
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
+import { errorResponse } from "@/lib/api-error";
 import { authOptions } from "@/lib/auth";
 import { extractResumeWithAI } from "@/lib/ai";
 import { logEvent, updateSemanticProfile } from "@/lib/hindsight";
@@ -128,9 +129,9 @@ export async function POST(request: Request) {
       normalized.includes("malformed pdf");
 
     if (isLikelyInvalidPdf) {
-      return NextResponse.json({ error: "Invalid PDF file. Please upload a valid resume PDF." }, { status: 400 });
+      return errorResponse("Invalid PDF file. Please upload a valid resume PDF.", 400);
     }
 
-    return NextResponse.json({ error: "Failed to process resume" }, { status: 500 });
+    return errorResponse("Failed to process resume", 500);
   }
 }

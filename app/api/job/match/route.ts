@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
+import { errorResponse, internalApiError, isMalformedJsonError } from "@/lib/api-error";
 import { AdviceOutcome, EventType } from "@prisma/client";
 import { analyzeJobMatch } from "@/lib/ai";
 import { logEvent } from "@/lib/hindsight";
@@ -97,7 +98,10 @@ export async function POST(request: Request) {
       strategy,
     });
   } catch (error) {
-    console.error("job match failed", error);
-    return NextResponse.json({ error: "Failed to run job match" }, { status: 500 });
+    if (isMalformedJsonError(error)) {
+      return errorResponse("Malformed JSON body", 400);
+    }
+
+    return internalApiError("job match failed", error, "Failed to run job match");
   }
 }

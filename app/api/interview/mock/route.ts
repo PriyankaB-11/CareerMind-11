@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { errorResponse, internalApiError, isMalformedJsonError } from "@/lib/api-error";
 import { authOptions } from "@/lib/auth";
 import { generateMockInterviewFeedback } from "@/lib/interview";
 
@@ -36,9 +37,14 @@ export async function POST(request: Request) {
 
     return NextResponse.json(feedback);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to generate mock interview feedback";
-    console.error("mock interview generation failed", error);
-    const status = message.toLowerCase().includes("json") ? 502 : 500;
-    return NextResponse.json({ error: message }, { status });
+    if (isMalformedJsonError(error)) {
+      return errorResponse("Malformed JSON body", 400);
+    }
+
+    return internalApiError(
+      "mock interview generation failed",
+      error,
+      "Failed to generate mock interview feedback"
+    );
   }
 }
